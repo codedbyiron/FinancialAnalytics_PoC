@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment & secrets (never commit)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+
+# Build / cache
+.next/
+out/
+dist/
+build/
+.coverage
+htmlcov/
+.pytest_cache/
+*.tsbuildinfo
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+terraform.tfvars
+crash.log
+override.tf
+override.tf.json
+
+# Docker
+docker-compose.override.yml

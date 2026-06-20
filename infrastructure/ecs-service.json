@@ -1,0 +1,34 @@
+{
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/expense-tracker-backend:latest",
+      "port": 8000,
+      "healthCheckPath": "/health",
+      "healthCheckGracePeriodSeconds": 60
+    },
+    {
+      "name": "frontend",
+      "image": "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/expense-tracker-frontend:latest",
+      "port": 3000,
+      "healthCheckPath": "/",
+      "healthCheckGracePeriodSeconds": 90
+    }
+  ],
+  "loadBalancer": {
+    "type": "application",
+    "scheme": "internet-facing",
+    "listeners": [
+      { "port": 443, "protocol": "HTTPS", "defaultAction": "frontend" },
+      { "port": 8443, "protocol": "HTTPS", "defaultAction": "backend", "pathPrefix": "/api" }
+    ]
+  },
+  "service": {
+    "launchType": "FARGATE",
+    "desiredCount": 2,
+    "deploymentConfiguration": {
+      "maximumPercent": 200,
+      "minimumHealthyPercent": 100
+    }
+  }
+}

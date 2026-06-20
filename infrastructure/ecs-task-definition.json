@@ -1,0 +1,34 @@
+{
+  "_comment": "Reference only. Use terraform/ for production deployments. Secrets are fetched at runtime from AWS Secrets Manager via ECS task IAM role.",
+  "family": "expense-tracker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/expense-tracker-production-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/expense-tracker-production-ecs-task",
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/expense-tracker-backend:latest",
+      "essential": true,
+      "portMappings": [{ "containerPort": 8000, "protocol": "tcp" }],
+      "environment": [
+        { "name": "ENVIRONMENT", "value": "production" },
+        { "name": "LOG_LEVEL", "value": "INFO" },
+        { "name": "AWS_REGION", "value": "ap-south-1" },
+        { "name": "USE_AWS_SECRETS", "value": "true" },
+        { "name": "AWS_SECRETS_NAME", "value": "expense-tracker/production/app-secrets" },
+        { "name": "S3_BUCKET_NAME", "value": "expense-tracker-production-statements-XXXXXXXX" },
+        { "name": "CORS_ORIGINS", "value": "https://your-frontend-domain.com" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      }
+    }
+  ]
+}
