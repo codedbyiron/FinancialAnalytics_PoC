@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class SignupRequest(BaseModel):
@@ -63,6 +63,13 @@ class ProfileUpdateRequest(BaseModel):
     monthly_savings_goal: Decimal | None = Field(default=None, ge=0)
     monthly_rent: Decimal | None = Field(default=None, ge=0)
     monthly_emi: Decimal | None = Field(default=None, ge=0)
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def validate_date_of_birth(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("Date of birth cannot be in the future")
+        return value
 
 
 class TransactionCategoryUpdate(BaseModel):

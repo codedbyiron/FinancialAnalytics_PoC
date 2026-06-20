@@ -4,7 +4,6 @@ import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   Bot,
-  Calendar,
   CheckCircle2,
   Circle,
   CreditCard,
@@ -19,11 +18,13 @@ import {
   User,
 } from "lucide-react";
 
+import { DateOfBirthField } from "@/components/DateOfBirthField";
 import { LoadingState } from "@/components/LoadingState";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { useAuth, useRequireAuth } from "@/hooks/useAuth";
 import { clearInsightsCache } from "@/lib/insightsCache";
+import { validateDateOfBirth } from "@/lib/dateOfBirth";
 import { toastError, toastSuccess } from "@/lib/toast";
 import { api, ProfileUpdate } from "@/services/api";
 
@@ -96,6 +97,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dobError, setDobError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -154,6 +156,14 @@ export default function ProfilePage() {
 
     setSaving(true);
     setError(null);
+
+    const nextDobError = validateDateOfBirth(form.dateOfBirth);
+    setDobError(nextDobError);
+    if (nextDobError) {
+      setSaving(false);
+      toastError(nextDobError);
+      return;
+    }
 
     const payload: ProfileUpdate = {
       full_name: form.fullName.trim() || null,
@@ -354,8 +364,8 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                <label className="block">
+              <div className="mt-6 space-y-5">
+                <label className="block sm:max-w-md">
                   <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Full name</span>
                   <input
                     value={form.fullName}
@@ -364,18 +374,14 @@ export default function ProfilePage() {
                     className={inputClass}
                   />
                 </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Date of birth</span>
-                  <div className="relative">
-                    <Calendar className="pointer-events-none absolute left-3 top-1/2 mt-1 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="date"
-                      value={form.dateOfBirth}
-                      onChange={(e) => updateField("dateOfBirth", e.target.value)}
-                      className={`${inputClass} pl-10`}
-                    />
-                  </div>
-                </label>
+                <DateOfBirthField
+                  value={form.dateOfBirth}
+                  onChange={(value) => {
+                    updateField("dateOfBirth", value);
+                    if (dobError) setDobError(validateDateOfBirth(value));
+                  }}
+                  error={dobError}
+                />
               </div>
             </section>
 
