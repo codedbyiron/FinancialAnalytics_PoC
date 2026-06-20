@@ -1,6 +1,6 @@
 # Pushing to GitHub
 
-Step-by-step guide to publish this project on GitHub for the first time.
+Step-by-step guide to publish this project on GitHub — **no GitHub CLI (`gh`) required**.
 
 ## Before you push
 
@@ -16,7 +16,7 @@ Make sure these files do **not** appear (they are gitignored):
 - `frontend/.env.local`
 - `terraform/terraform.tfvars`
 
-2. **Replace placeholder URLs**
+2. **Replace placeholder URLs** (if any remain)
 
 Search the repo for `YOUR_USERNAME` and replace with your GitHub username in:
 
@@ -24,30 +24,68 @@ Search the repo for `YOUR_USERNAME` and replace with your GitHub username in:
 - `docs/GETTING_STARTED.md`
 - `CONTRIBUTING.md`
 
-## Initialize and push
+3. **Fix nested frontend repo** (only if `frontend` shows as a submodule)
+
+If `git status` shows `modified: frontend (modified content)` instead of individual files, run:
 
 ```bash
-cd ai-expense-tracker
-
-# Initialize git (skip if already a repo)
-git init
-
-# Stage all files
-git add .
-
-# First commit
-git commit -m "Initial commit: FinAI Expense Tracker MVP"
-
-# Create repo on GitHub (via website or CLI)
-gh repo create ai-expense-tracker --public --source=. --remote=origin --push
+git rm --cached frontend
+rm -rf frontend/.git
+git add frontend
 ```
 
-Or manually:
+This removes the separate git repo inside `frontend/` so all source files are tracked correctly.
+
+## Step 1 — Create the repo on GitHub (website)
+
+1. Go to [github.com/new](https://github.com/new)
+2. Repository name: `ai-expense-tracker`
+3. Choose **Public** or **Private**
+4. Do **not** add README, .gitignore, or license (you already have them)
+5. Click **Create repository**
+
+## Step 2 — Commit and push (terminal)
 
 ```bash
+cd "/Users/rohitahuja/Work/Personal projects/AI Expense tracker"
+
+# Stage everything
+git add .
+
+# Commit (skip if already committed and nothing changed)
+git commit -m "Initial commit: FinAI Expense Tracker MVP"
+
+# Link to your GitHub repo (replace with your username)
 git remote add origin https://github.com/rohit1204/ai-expense-tracker.git
+
+# If remote already exists, update it instead:
+# git remote set-url origin https://github.com/rohit1204/ai-expense-tracker.git
+
 git branch -M main
 git push -u origin main
+```
+
+GitHub will prompt for your username and password. For password, use a **Personal Access Token** (not your account password):
+
+1. GitHub → **Settings** → **Developer settings** → **Personal access tokens** → **Tokens (classic)**
+2. Generate token with `repo` scope
+3. Paste the token when git asks for a password
+
+### Alternative: SSH (no token each time)
+
+```bash
+git remote set-url origin git@github.com:rohit1204/ai-expense-tracker.git
+git push -u origin main
+```
+
+Requires [SSH keys set up on GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh).
+
+## Optional: install GitHub CLI later
+
+```bash
+brew install gh
+gh auth login
+gh repo create ai-expense-tracker --public --source=. --remote=origin --push
 ```
 
 ## Recommended GitHub repo settings
