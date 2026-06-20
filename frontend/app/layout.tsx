@@ -6,6 +6,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ChatProvider } from "@/hooks/useChat";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { Navbar } from "@/components/Navbar";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Toaster } from "sonner";
 
 import "./globals.css";
@@ -51,8 +52,9 @@ export default function RootLayout({
           <AuthProvider>
             <ChatProvider>
               <Navbar />
-              <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-              <Toaster richColors position="top-right" closeButton />
+              <div className="flex min-h-0 flex-1 flex-col pb-[4.25rem] md:pb-0">{children}</div>
+              <MobileBottomNav />
+              <Toaster richColors position="top-right" closeButton className="no-print" />
             </ChatProvider>
           </AuthProvider>
         </ThemeProvider>

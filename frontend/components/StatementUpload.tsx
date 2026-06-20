@@ -1,7 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, CloudUpload, Eye, EyeOff, FileSpreadsheet, FileText, KeyRound, Loader2, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  CloudUpload,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  KeyRound,
+  Loader2,
+  Sparkles,
+  Tag,
+  Upload,
+} from "lucide-react";
 
 import { api } from "@/services/api";
 import { clearInsightsCache } from "@/lib/insightsCache";
@@ -12,38 +24,93 @@ type StatementUploadProps = {
   onUploaded: () => void;
 };
 
+type UploadStage = "idle" | "uploading" | "parsing" | "categorizing" | "done";
+
 const supportedFormats = [
   { label: "PDF", icon: FileText, color: "text-red-500" },
   { label: "CSV", icon: FileSpreadsheet, color: "text-emerald-500" },
   { label: "Excel", icon: FileSpreadsheet, color: "text-blue-500" },
 ];
 
+const progressSteps: { key: UploadStage; label: string }[] = [
+  { key: "uploading", label: "Uploading" },
+  { key: "parsing", label: "Parsing" },
+  { key: "categorizing", label: "Categorizing" },
+  { key: "done", label: "Done" },
+];
+
+function stageIndex(stage: UploadStage) {
+  if (stage === "idle") return -1;
+  return progressSteps.findIndex((step) => step.key === stage);
+}
+
 export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const stageTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pdfPassword, setPdfPassword] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [uploadStage, setUploadStage] = useState<UploadStage>("idle");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [successDetails, setSuccessDetails] = useState<{ transactions: number; learned: number } | null>(null);
   const [showPdfPassword, setShowPdfPassword] = useState(false);
   const isPdf = file?.name.toLowerCase().endsWith(".pdf");
+
+  const clearStageTimer = () => {
+    if (stageTimerRef.current) {
+      clearInterval(stageTimerRef.current);
+      stageTimerRef.current = null;
+    }
+  };
+
+  const startStageProgress = () => {
+    clearStageTimer();
+    setUploadStage("uploading");
+    stageTimerRef.current = setInterval(() => {
+      setUploadStage((current) => {
+        if (current === "uploading") return "parsing";
+        if (current === "parsing") return "categorizing";
+        return current;
+      });
+    }, 1400);
+  };
 
   const handleUpload = async () => {
     if (!file) return;
     setLoading(true);
     setError(null);
     setSuccess(null);
+    setSuccessDetails(null);
+    startStageProgress();
 
     try {
       const result = await api.uploadStatement(token, file, isPdf && pdfPassword ? pdfPassword : undefined);
-      setSuccess(`Successfully processed ${result.file_name}`);
-      toastSuccess(`Processed ${result.transaction_count} transactions from ${result.file_name}`);
+      clearStageTimer();
+      setUploadStage("done");
+
+      const learned = result.learned_category_count ?? 0;
+      const toastMessage =
+        learned > 0
+          ? `Statement parsed: ${result.transaction_count} transactions · ${learned} auto-tagged`
+          : `Statement parsed: ${result.transaction_count} transactions`;
+
+      const successMessage =
+        learned > 0
+          ? `${result.transaction_count} transactions added · ${learned} auto-tagged from your rules`
+          : `${result.transaction_count} transactions added and categorized`;
+
+      setSuccess(successMessage);
+      setSuccessDetails({ transactions: result.transaction_count, learned });
+      toastSuccess(toastMessage);
       setFile(null);
       setPdfPassword("");
       clearInsightsCache();
       onUploaded();
     } catch (err) {
+      clearStageTimer();
+      setUploadStage("idle");
       const message = err instanceof Error ? err.message : "Upload failed";
       setError(message);
       toastError(message);
@@ -58,6 +125,9 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
     setShowPdfPassword(false);
     setError(null);
     setSuccess(null);
+    setSuccessDetails(null);
+    setUploadStage("idle");
+    clearStageTimer();
   };
 
   const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -66,6 +136,8 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
     const dropped = event.dataTransfer.files?.[0];
     if (dropped) handleFileSelect(dropped);
   };
+
+  const currentStageIndex = stageIndex(uploadStage);
 
   return (
     <div className="surface overflow-hidden p-6 md:p-8">
@@ -129,7 +201,7 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
       </div>
 
       {isPdf && (
-        <div className="mt-4">
+        <div className="relative mt-4">
           <label htmlFor="pdf-password" className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
             PDF password (if required)
           </label>
@@ -159,7 +231,46 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
         </div>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {loading && uploadStage !== "idle" && (
+        <div className="relative mt-6 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-4 dark:border-indigo-500/30 dark:bg-indigo-500/10">
+          <div className="flex items-center gap-2 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Processing your statement...
+          </div>
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {progressSteps.map((step, index) => {
+              const isComplete = currentStageIndex > index || uploadStage === "done";
+              const isCurrent = currentStageIndex === index && uploadStage !== "done";
+              return (
+                <div key={step.key} className="text-center">
+                  <div
+                    className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition ${
+                      isComplete
+                        ? "bg-emerald-500 text-white"
+                        : isCurrent
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white text-slate-400 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700"
+                    }`}
+                  >
+                    {isComplete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+                  </div>
+                  <p
+                    className={`mt-2 text-[11px] font-medium ${
+                      isComplete || isCurrent
+                        ? "text-indigo-700 dark:text-indigo-300"
+                        : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    {step.label}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="relative mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-slate-500 dark:text-slate-400">Secure upload to encrypted storage with signed download links.</p>
         <button
           onClick={handleUpload}
@@ -181,12 +292,33 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+        <div className="relative mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          {error}
+        </div>
       )}
-      {success && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          <CheckCircle2 className="h-4 w-4" />
-          {success}
+      {success && successDetails && (
+        <div className="relative mt-4 overflow-hidden rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 text-white">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">Statement processed successfully</p>
+              <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">{success}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-emerald-800 dark:bg-slate-900/50 dark:text-emerald-200">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {successDetails.transactions} transactions
+                </span>
+                {successDetails.learned > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-indigo-800 dark:bg-slate-900/50 dark:text-indigo-200">
+                    <Tag className="h-3.5 w-3.5" />
+                    {successDetails.learned} from your rules
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

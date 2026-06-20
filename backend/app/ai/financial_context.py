@@ -5,18 +5,14 @@ from app.models import Transaction
 from app.utils.bank import extract_counterparty_bank
 
 
+from app.utils.merchants import extract_merchant_key, merchant_display_name
+
+
 def _merchant_from_description(description: str) -> str | None:
-    upper = description.upper()
-    for merchant in ("ZOMATO", "SWIGGY", "AMAZON", "FLIPKART", "UBER", "OLA", "NETFLIX", "SPOTIFY", "IRCTC", "LIC"):
-        if merchant in upper:
-            return merchant.title()
-    if "/DR/" in upper or "/CR/" in upper:
-        parts = description.split("/")
-        if len(parts) >= 4:
-            candidate = parts[3].strip()
-            if candidate and len(candidate) <= 32:
-                return candidate[:32]
-    return None
+    merchant_key = extract_merchant_key(description)
+    if not merchant_key:
+        return None
+    return merchant_display_name(merchant_key)
 
 
 def build_financial_summary(transactions: list[Transaction]) -> dict:

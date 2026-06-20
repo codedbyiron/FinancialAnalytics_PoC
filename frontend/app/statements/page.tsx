@@ -11,6 +11,7 @@ import { StatementUpload } from "@/components/StatementUpload";
 import { useRequireAuth } from "@/hooks/useAuth";
 import { api, Statement } from "@/services/api";
 import { clearInsightsCache } from "@/lib/insightsCache";
+import { toastError, toastSuccess } from "@/lib/toast";
 
 const fileTypeStyles: Record<string, string> = {
   pdf: "bg-red-50 text-red-600",
@@ -59,6 +60,7 @@ export default function StatementsPage() {
       clearInsightsCache();
       setStatements([]);
       setShowResetDialog(false);
+      toastSuccess("All statements and transactions cleared");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to clear statement data");
     } finally {
@@ -74,6 +76,7 @@ export default function StatementsPage() {
     try {
       await api.deleteStatement(token, statementToDelete.id);
       setStatements((current) => current.filter((statement) => statement.id !== statementToDelete.id));
+      toastSuccess(`Removed ${statementToDelete.file_name}`);
       setStatementToDelete(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete statement");

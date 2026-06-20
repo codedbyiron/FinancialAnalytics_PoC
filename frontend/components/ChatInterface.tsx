@@ -20,7 +20,12 @@ const contextTips = [
   "List fixed costs: rent, EMIs, insurance",
 ];
 
-export function ChatInterface() {
+type ChatInterfaceProps = {
+  pendingPrompt?: string | null;
+  onPromptHandled?: () => void;
+};
+
+export function ChatInterface({ pendingPrompt = null, onPromptHandled }: ChatInterfaceProps) {
   const { messages, loading, sendMessage, resetChat } = useChat();
   const scrollRef = useRef<HTMLDivElement>(null);
   const shouldStickToBottom = useRef(true);
@@ -47,6 +52,13 @@ export function ChatInterface() {
     shouldStickToBottom.current = true;
     await sendMessage(content);
   };
+
+  useEffect(() => {
+    if (!pendingPrompt || loading) return;
+
+    shouldStickToBottom.current = true;
+    void sendMessage(pendingPrompt).finally(() => onPromptHandled?.());
+  }, [pendingPrompt, loading, sendMessage, onPromptHandled]);
 
   return (
     <div className="glass-card flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200/70 shadow-xl dark:border-slate-700">

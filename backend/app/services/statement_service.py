@@ -4,8 +4,9 @@ from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.ai.categorizer import CategorizationService
+from app.utils.merchants import match_user_merchant_rule
 from app.models import Transaction
-from app.repositories import StatementRepository, TransactionRepository
+from app.repositories import MerchantRuleRepository, StatementRepository, TransactionRepository
 from app.services.duplicate_service import DuplicateDetectionService
 from app.services.parser_service import StatementParserService
 from app.storage.s3 import S3StorageService
@@ -64,9 +65,14 @@ class StatementService:
 
         try:
             parsed, bank_name = self.parser.parse_with_metadata(file_bytes, extension, pdf_password=pdf_password)
-            stored_count = self._store_transactions(user_id, statement.id, parsed)
+            stored_count, learned_count = self._store_transactions(user_id, statement.id, parsed)
             self.statement_repo.update_status(statement, "processed", bank_name=bank_name)
-            logger.info("Processed statement id=%s transactions=%s", statement.id, stored_count)
+            logger.info(
+                "Processed statement id=%s transactions=%s learned=%s",
+                statement.id,
+                stored_count,
+                learned_count,
+            )
         except Exception as exc:
             self.statement_repo.update_status(statement, "failed")
             logger.exception("Statement processing failed id=%s", statement.id)
@@ -79,6 +85,7 @@ class StatementService:
         return {
             "statement": statement,
             "transactions_imported": stored_count,
+            "learned_category_count": learned_count,
             "download_url": download_url,
         }
 
@@ -145,9 +152,11 @@ class StatementService:
             "statements_deleted": statements_deleted,
         }
 
-    def _store_transactions(self, user_id: int, statement_id: int, parsed_transactions) -> int:
+    def _store_transactions(self, user_id: int, statement_id: int, parsed_transactions) -> tuple[int, int]:
         stored = 0
+        learned_count = 0
         to_create: list[Transaction] = []
+        user_rules = MerchantRuleRepository(self.db).get_rules_map(user_id)
 
         for parsed in parsed_transactions:
             if parsed.amount <= 0:
@@ -167,7 +176,13 @@ class StatementService:
             ):
                 continue
 
-            category = self.categorizer.categorize(parsed.description)
+            rule_category = match_user_merchant_rule(parsed.description, user_rules)
+            if rule_category:
+                category = rule_category
+                learned_count += 1
+            else:
+                category = self.categorizer.categorize(parsed.description, user_rules=user_rules)
+
             to_create.append(
                 Transaction(
                     user_id=user_id,
@@ -184,7 +199,7 @@ class StatementService:
 
         if to_create:
             self.transaction_repo.bulk_create(to_create)
-        return stored
+        return stored, learned_count
 
     def _validate_file(self, file: UploadFile) -> str:
         if not file.filename:

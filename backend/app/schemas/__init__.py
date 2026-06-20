@@ -76,6 +76,34 @@ class TransactionCategoryUpdate(BaseModel):
     category: str = Field(min_length=1, max_length=64)
 
 
+class CustomCategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    base_category: str | None = Field(default=None, max_length=64)
+
+
+class CustomCategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    base_category: str | None = None
+
+
+class CategoriesResponse(BaseModel):
+    default: list[str]
+    custom: list[CustomCategoryResponse]
+    all: list[str]
+
+
+class MerchantRuleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    merchant_key: str
+    category: str
+    created_at: datetime
+    updated_at: datetime
+
+
 class StatementResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -85,6 +113,7 @@ class StatementResponse(BaseModel):
     uploaded_at: datetime
     status: str
     transaction_count: int = 0
+    learned_category_count: int = 0
     bank_name: str | None = None
     download_url: str | None = None
 
@@ -103,6 +132,12 @@ class TransactionResponse(BaseModel):
     created_at: datetime
     bank_name: str | None = None
     counterparty_bank: str | None = None
+
+
+class TransactionCategoryUpdateResponse(BaseModel):
+    transaction: TransactionResponse
+    merchant_rule: MerchantRuleResponse | None = None
+    retroactive_updates: int = 0
 
 
 class DashboardOverview(BaseModel):

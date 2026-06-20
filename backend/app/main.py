@@ -9,12 +9,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import inspect, text
 
 from app.ai.categorizer import CategorizationService
-from app.api.routes import ai, auth, dashboard, health, onboarding, profile, statements, transactions
+from app.api.routes import ai, auth, dashboard, health, merchant_rules, onboarding, profile, statements, transactions
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
 from app.logging_config import setup_logging
 from app.middleware import RequestLoggingMiddleware
-from app.models import PasswordResetToken, Transaction
+from app.models import MerchantRule, PasswordResetToken, Transaction
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     app.include_router(statements.router, prefix="/api")
     app.include_router(transactions.router, prefix="/api")
+    app.include_router(merchant_rules.router, prefix="/api")
     app.include_router(profile.router, prefix="/api")
     app.include_router(onboarding.router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
@@ -95,6 +96,8 @@ def create_app() -> FastAPI:
                         connection.execute(text(f"ALTER TABLE users ADD COLUMN {column_name} {column_type}"))
         if not inspector.has_table("password_reset_tokens"):
             PasswordResetToken.__table__.create(bind=engine, checkfirst=True)
+        if not inspector.has_table("user_merchant_rules"):
+            MerchantRule.__table__.create(bind=engine, checkfirst=True)
         _recategorize_lic_investments()
         logger.info(
             "Application started environment=%s aws_secrets=%s",

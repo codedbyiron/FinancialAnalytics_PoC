@@ -28,6 +28,7 @@ export type Statement = {
   uploaded_at: string;
   status: string;
   transaction_count: number;
+  learned_category_count?: number;
   bank_name?: string | null;
   download_url?: string | null;
 };
@@ -44,6 +45,31 @@ export type Transaction = {
   created_at: string;
   bank_name?: string | null;
   counterparty_bank?: string | null;
+};
+
+export type CustomCategory = {
+  name: string;
+  base_category: string | null;
+};
+
+export type CategoriesResponse = {
+  default: string[];
+  custom: CustomCategory[];
+  all: string[];
+};
+
+export type MerchantRule = {
+  id: number;
+  merchant_key: string;
+  category: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TransactionCategoryUpdateResult = {
+  transaction: Transaction;
+  merchant_rule: MerchantRule | null;
+  retroactive_updates: number;
 };
 
 export type OnboardingStatus = {
@@ -209,14 +235,29 @@ export const api = {
     return request<Transaction[]>(`/api/transactions${query ? `?${query}` : ""}`, {}, token);
   },
 
-  getCategories: (token: string) => request<string[]>("/api/transactions/categories", {}, token),
+  getCategories: (token: string) => request<CategoriesResponse>("/api/transactions/categories", {}, token),
+
+  createCustomCategory: (token: string, name: string, baseCategory?: string) =>
+    request<CustomCategory>(
+      "/api/transactions/categories",
+      {
+        method: "POST",
+        body: JSON.stringify({ name, base_category: baseCategory ?? null }),
+      },
+      token,
+    ),
 
   updateTransactionCategory: (token: string, transactionId: number, category: string) =>
-    request<Transaction>(
+    request<TransactionCategoryUpdateResult>(
       `/api/transactions/${transactionId}`,
       { method: "PATCH", body: JSON.stringify({ category }) },
       token,
     ),
+
+  getMerchantRules: (token: string) => request<MerchantRule[]>("/api/merchant-rules", {}, token),
+
+  deleteMerchantRule: (token: string, ruleId: number) =>
+    request<void>(`/api/merchant-rules/${ruleId}`, { method: "DELETE" }, token),
 
   exportTransactions: async (token: string) => {
     const response = await fetch(`${API_BASE_URL}/api/transactions/export`, {

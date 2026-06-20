@@ -15,18 +15,21 @@ import {
   Save,
   Sparkles,
   Target,
+  Trash2,
   User,
 } from "lucide-react";
 
 import { DateOfBirthField } from "@/components/DateOfBirthField";
 import { LoadingState } from "@/components/LoadingState";
+import { MoneyFlowDiagram } from "@/components/MoneyFlowDiagram";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { useAuth, useRequireAuth } from "@/hooks/useAuth";
 import { clearInsightsCache } from "@/lib/insightsCache";
 import { validateDateOfBirth } from "@/lib/dateOfBirth";
+import { formatMerchantName } from "@/lib/merchants";
 import { toastError, toastSuccess } from "@/lib/toast";
-import { api, ProfileUpdate } from "@/services/api";
+import { api, MerchantRule, ProfileUpdate } from "@/services/api";
 
 function formatCurrency(value: number) {
   return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -98,6 +101,9 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dobError, setDobError] = useState<string | null>(null);
+  const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
+  const [rulesLoading, setRulesLoading] = useState(true);
+  const [deletingRuleId, setDeletingRuleId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -117,6 +123,31 @@ export default function ProfilePage() {
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load profile"))
       .finally(() => setLoading(false));
   }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+
+    api
+      .getMerchantRules(token)
+      .then(setMerchantRules)
+      .catch(() => setMerchantRules([]))
+      .finally(() => setRulesLoading(false));
+  }, [token]);
+
+  const handleDeleteMerchantRule = async (ruleId: number) => {
+    if (!token) return;
+
+    setDeletingRuleId(ruleId);
+    try {
+      await api.deleteMerchantRule(token, ruleId);
+      setMerchantRules((current) => current.filter((rule) => rule.id !== ruleId));
+      toastSuccess("Merchant rule removed");
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : "Failed to remove merchant rule");
+    } finally {
+      setDeletingRuleId(null);
+    }
+  };
 
   const numbers = useMemo(
     () => ({
@@ -216,7 +247,7 @@ export default function ProfilePage() {
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:space-y-8 md:px-6 md:py-8">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-36 md:space-y-8 md:px-6 md:py-8 md:pb-28">
         <PageHeader
           eyebrow="Personalize"
           title="Your profile"
@@ -243,26 +274,6 @@ export default function ProfilePage() {
                 </p>
               </div>
             </div>
-
-            <div className="grid w-full grid-cols-3 gap-3 sm:max-w-lg">
-              {[
-                { label: "Income", value: numbers.income ? formatCurrency(numbers.income) : "—", tone: "text-emerald-600 dark:text-emerald-400" },
-                { label: "Fixed costs", value: fixedCosts ? formatCurrency(fixedCosts) : "—", tone: "text-rose-600 dark:text-rose-400" },
-                {
-                  label: "Room to save",
-                  value: numbers.income ? formatCurrency(roomToSave) : "—",
-                  tone: "text-indigo-600 dark:text-indigo-400",
-                },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl border border-slate-200/70 bg-white/70 px-4 py-3 backdrop-blur dark:border-slate-700/70 dark:bg-slate-800/50"
-                >
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{stat.label}</p>
-                  <p className={`tabular mt-1 text-base font-semibold ${stat.tone}`}>{stat.value}</p>
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="relative mt-6">
@@ -279,6 +290,15 @@ export default function ProfilePage() {
               />
             </div>
           </div>
+        </section>
+
+        <section className="surface p-6 md:p-8">
+          <MoneyFlowDiagram
+            income={numbers.income}
+            rent={numbers.rent}
+            emi={numbers.emi}
+            savingsGoal={numbers.savingsGoal}
+          />
         </section>
 
         <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
@@ -299,6 +319,52 @@ export default function ProfilePage() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <div className="surface p-5">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Learned merchants</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                When you tag a transaction, the app remembers that merchant for future uploads.
+              </p>
+              {rulesLoading ? (
+                <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading rules...
+                </div>
+              ) : merchantRules.length === 0 ? (
+                <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                  No rules yet. Tag a transaction on the Transactions page to teach the app.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {merchantRules.map((rule) => (
+                    <li
+                      key={rule.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/50"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                          {formatMerchantName(rule.merchant_key)}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">→ {rule.category}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMerchantRule(rule.id)}
+                        disabled={deletingRuleId === rule.id}
+                        className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-500/10 dark:hover:text-red-400"
+                        aria-label={`Remove rule for ${formatMerchantName(rule.merchant_key)}`}
+                      >
+                        {deletingRuleId === rule.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="surface-gradient overflow-hidden p-5">
@@ -443,14 +509,11 @@ export default function ProfilePage() {
               </div>
             )}
 
-            <div className="sticky bottom-4 z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Changes apply to AI insights and chat immediately after saving.
-              </p>
+            <div className="sticky bottom-[7.5rem] z-10 flex justify-end pt-2 pb-1 md:bottom-14">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:opacity-95 disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 ring-1 ring-black/5 transition hover:opacity-95 disabled:opacity-60 dark:ring-white/10"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Save profile
@@ -459,6 +522,14 @@ export default function ProfilePage() {
           </form>
         </div>
       </div>
+
+      <footer className="fixed inset-x-0 bottom-[4.25rem] z-20 border-t border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/80 md:bottom-0 dark:border-slate-800 dark:bg-slate-950/95 dark:supports-[backdrop-filter]:bg-slate-950/80">
+        <div className="mx-auto max-w-6xl">
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            Changes apply to AI insights and chat immediately after saving.
+          </p>
+        </div>
+      </footer>
     </PageShell>
   );
 }

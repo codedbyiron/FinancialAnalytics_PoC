@@ -43,8 +43,13 @@ class CategorizationService:
     def __init__(self):
         self.client = OpenAI(api_key=settings.openai_api_key) if settings.openai_api_key else None
 
-    def categorize(self, description: str) -> str:
+    def categorize(self, description: str, user_rules: dict[str, str] | None = None) -> str:
         upper_desc = description.upper()
+        if user_rules:
+            for merchant_key, category in sorted(user_rules.items(), key=lambda item: len(item[0]), reverse=True):
+                if merchant_key in upper_desc:
+                    return category
+
         if self._is_investment(upper_desc):
             return "Investment"
 

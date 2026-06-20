@@ -18,6 +18,7 @@ Built as a full-stack MVP with Docker, PostgreSQL, AWS S3, and OpenAI.
 | **AI insights** | Spending summary, top categories, savings tips (cached for fast loads) |
 | **Profile** | Name, DOB, income, rent, EMI, savings goal — improves AI advice |
 | **Transactions** | Search, filter, and re-tag categories |
+| **Merchant memory** | Tag once (e.g. Swiggy → Food); future uploads auto-categorize |
 
 ---
 
@@ -301,7 +302,7 @@ Production checklist:
 - [x] Privacy policy and terms pages
 - [x] Forgot password flow
 - [ ] Category budgets and alerts
-- [ ] Merchant rules (learn from manual tags)
+- [x] Merchant rules (learn from manual tags)
 
 ---
 

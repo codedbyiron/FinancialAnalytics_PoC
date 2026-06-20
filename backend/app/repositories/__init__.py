@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import BankStatement, PasswordResetToken, Transaction, User
+from app.models import BankStatement, CustomCategory, MerchantRule, PasswordResetToken, Transaction, User
 
 
 class UserRepository:
@@ -254,3 +254,114 @@ class TransactionRepository:
         )
         self.db.commit()
         return deleted
+
+    def list_distinct_categories(self, user_id: int) -> list[str]:
+        rows = (
+            self.db.query(Transaction.category)
+            .filter(Transaction.user_id == user_id)
+            .distinct()
+            .order_by(Transaction.category.asc())
+            .all()
+        )
+        return [row[0] for row in rows]
+
+
+class CustomCategoryRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def list_by_user(self, user_id: int) -> list[CustomCategory]:
+        return (
+            self.db.query(CustomCategory)
+            .filter(CustomCategory.user_id == user_id)
+            .order_by(CustomCategory.name.asc())
+            .all()
+        )
+
+    def get_by_name(self, user_id: int, name: str) -> CustomCategory | None:
+        return (
+            self.db.query(CustomCategory)
+            .filter(CustomCategory.user_id == user_id, CustomCategory.name == name)
+            .first()
+        )
+
+    def create(self, user_id: int, name: str, base_category: str | None = None) -> CustomCategory:
+        existing = self.get_by_name(user_id, name)
+        if existing:
+            if base_category and not existing.base_category:
+                existing.base_category = base_category
+                self.db.commit()
+                self.db.refresh(existing)
+            return existing
+
+        category = CustomCategory(user_id=user_id, name=name, base_category=base_category)
+        self.db.add(category)
+        self.db.commit()
+        self.db.refresh(category)
+        return category
+
+
+class MerchantRuleRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def list_by_user(self, user_id: int) -> list[MerchantRule]:
+        return (
+            self.db.query(MerchantRule)
+            .filter(MerchantRule.user_id == user_id)
+            .order_by(MerchantRule.merchant_key.asc())
+            .all()
+        )
+
+    def get_rules_map(self, user_id: int) -> dict[str, str]:
+        rules = self.list_by_user(user_id)
+        return {rule.merchant_key: rule.category for rule in rules}
+
+    def get_by_merchant(self, user_id: int, merchant_key: str) -> MerchantRule | None:
+        return (
+            self.db.query(MerchantRule)
+            .filter(MerchantRule.user_id == user_id, MerchantRule.merchant_key == merchant_key)
+            .first()
+        )
+
+    def upsert(self, user_id: int, merchant_key: str, category: str) -> MerchantRule:
+        existing = self.get_by_merchant(user_id, merchant_key)
+        if existing:
+            existing.category = category
+            self.db.commit()
+            self.db.refresh(existing)
+            return existing
+
+        rule = MerchantRule(user_id=user_id, merchant_key=merchant_key, category=category)
+        self.db.add(rule)
+        self.db.commit()
+        self.db.refresh(rule)
+        return rule
+
+    def delete(self, rule_id: int, user_id: int) -> bool:
+        deleted = (
+            self.db.query(MerchantRule)
+            .filter(MerchantRule.id == rule_id, MerchantRule.user_id == user_id)
+            .delete(synchronize_session=False)
+        )
+        self.db.commit()
+        return deleted > 0
+
+    def apply_rule_to_matching_transactions(
+        self,
+        user_id: int,
+        merchant_key: str,
+        category: str,
+        exclude_id: int | None = None,
+    ) -> int:
+        query = self.db.query(Transaction).filter(
+            Transaction.user_id == user_id,
+            Transaction.description.ilike(f"%{merchant_key}%"),
+            Transaction.category != category,
+        )
+        if exclude_id is not None:
+            query = query.filter(Transaction.id != exclude_id)
+
+        updated = query.update({Transaction.category: category}, synchronize_session=False)
+        self.db.commit()
+        return updated

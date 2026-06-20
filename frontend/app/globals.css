@@ -81,6 +81,39 @@ body {
   color: transparent;
 }
 
+@keyframes chart-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.chart-enter {
+  animation: chart-rise-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chart-enter-delay-1 {
+  animation-delay: 0.08s;
+}
+
+.chart-enter-delay-2 {
+  animation-delay: 0.16s;
+}
+
+.chart-enter-delay-3 {
+  animation-delay: 0.24s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-enter {
+    animation: none;
+  }
+}
+
 @keyframes float {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-6px); }
@@ -308,6 +341,42 @@ body {
   letter-spacing: -0.01em;
 }
 
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.14) 0%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.14) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+.dark .skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(71, 85, 105, 0.35) 0%,
+    rgba(100, 116, 139, 0.55) 50%,
+    rgba(71, 85, 105, 0.35) 100%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 @keyframes shimmer {
   100% {
     transform: translateX(100%);
@@ -329,4 +398,28 @@ body {
 
 .shine:hover::before {
   animation: shimmer 0.9s ease;
+}
+
+@media print {
+  @page {
+    margin: 1.2cm;
+    size: A4;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .app-shell {
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-report {
+    box-shadow: none !important;
+  }
 }

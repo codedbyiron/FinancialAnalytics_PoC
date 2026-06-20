@@ -7,8 +7,8 @@ import {
   ArrowUpRight,
   Bot,
   FileUp,
-  Lightbulb,
   PiggyBank,
+  Printer,
   Sparkles,
   TrendingDown,
   TrendingUp,
@@ -21,7 +21,9 @@ import {
   MonthlyTrendChart,
 } from "@/charts/DashboardCharts";
 import { ChartCard } from "@/components/ChartCard";
-import { LoadingState } from "@/components/LoadingState";
+import { DashboardSkeleton, InsightsSkeleton } from "@/components/DashboardSkeleton";
+import { InsightCards } from "@/components/InsightCards";
+import { MonthlyReport } from "@/components/MonthlyReport";
 import { OnboardingBanner } from "@/components/OnboardingBanner";
 import { OverviewCard } from "@/components/OverviewCard";
 import { PageShell } from "@/components/PageShell";
@@ -55,6 +57,7 @@ function formatMonthLabel(month: string) {
 export default function DashboardPage() {
   const { token, user, loading: authLoading } = useRequireAuth();
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export default function DashboardPage() {
         if (cancelled) return;
 
         setDashboard(dashboardData);
+        setDashboardLoading(false);
         setError(null);
 
         if (Number(dashboardData.overview.total_income) === 0 && Number(dashboardData.overview.total_expenses) === 0) {
@@ -104,6 +108,7 @@ export default function DashboardPage() {
       })
       .catch((err) => {
         if (!cancelled) {
+          setDashboardLoading(false);
           setError(err instanceof Error ? err.message : "Failed to load dashboard");
         }
       });
@@ -125,10 +130,10 @@ export default function DashboardPage() {
     return { income, expenses, savings, monthSpend, savingsRate };
   }, [dashboard]);
 
-  if (authLoading || !token) {
+  if (authLoading || !token || dashboardLoading) {
     return (
       <PageShell>
-        <LoadingState label="Preparing your financial overview..." />
+        <DashboardSkeleton />
       </PageShell>
     );
   }
@@ -148,7 +153,7 @@ export default function DashboardPage() {
   if (!dashboard || !metrics) {
     return (
       <PageShell>
-        <LoadingState label="Loading your dashboard..." />
+        <DashboardSkeleton />
       </PageShell>
     );
   }
@@ -171,10 +176,34 @@ export default function DashboardPage() {
   const hasData = metrics.income > 0 || metrics.expenses > 0;
   const displayName =
     user?.full_name?.split(" ")[0] ?? user?.email?.split("@")[0] ?? "there";
+  const reportMonth = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const generatedAt = new Date().toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:space-y-8 md:px-6 md:py-8">
+      <div className="hidden print:block">
+        <MonthlyReport
+          userName={displayName}
+          reportMonth={reportMonth}
+          generatedAt={generatedAt}
+          income={metrics.income}
+          expenses={metrics.expenses}
+          savings={metrics.savings}
+          monthSpend={metrics.monthSpend}
+          savingsRate={metrics.savingsRate}
+          categories={categoryData}
+          monthlyTrend={monthlyTrend.map((item) => ({ label: item.label, amount: item.amount }))}
+          insights={insights}
+        />
+      </div>
+
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 print:hidden md:space-y-8 md:px-6 md:py-8">
         <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
@@ -189,6 +218,16 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-3">
+            {hasData && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+              >
+                <Printer className="h-4 w-4" />
+                Print report
+              </button>
+            )}
             <Link
               href="/statements"
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
@@ -314,7 +353,7 @@ export default function DashboardPage() {
             title="Monthly spend"
             description="How your spending changes over time"
             icon={TrendingUp}
-            className="lg:col-span-3"
+            className="chart-enter chart-enter-delay-1 lg:col-span-3"
           >
             <MonthlyTrendChart data={monthlyTrend} />
           </ChartCard>
@@ -322,13 +361,18 @@ export default function DashboardPage() {
             title="By category"
             description="Where your money goes"
             icon={Wallet}
-            className="lg:col-span-2"
+            className="chart-enter chart-enter-delay-2 lg:col-span-2"
           >
             <CategoryPieChart data={categoryData} />
           </ChartCard>
         </section>
 
-        <ChartCard title="Income vs expense" description="Monthly inflow and outflow comparison" icon={TrendingUp}>
+        <ChartCard
+          title="Income vs expense"
+          description="Monthly inflow and outflow comparison"
+          icon={TrendingUp}
+          className="chart-enter chart-enter-delay-3"
+        >
           <IncomeExpenseChart data={incomeExpense} />
         </ChartCard>
 
@@ -355,51 +399,9 @@ export default function DashboardPage() {
               </div>
 
               {insightsLoading && !insights ? (
-                <div className="mt-6 space-y-4">
-                  <div className="h-20 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-700/50" />
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {[0, 1, 2].map((item) => (
-                      <div key={item} className="h-36 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-700/50" />
-                    ))}
-                  </div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Generating AI insights...</p>
-                </div>
+                <InsightsSkeleton />
               ) : insights ? (
-                <>
-                  <p className="mt-6 rounded-2xl border border-slate-200/70 bg-white/70 p-4 text-sm leading-7 text-slate-700 backdrop-blur dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300">
-                    {insights.spending_summary}
-                  </p>
-
-                  <div className="mt-6 grid gap-4 md:grid-cols-3">
-                    {[
-                      { title: "Top categories", items: insights.top_expense_categories, icon: TrendingUp, tone: "from-indigo-500 to-violet-500" },
-                      { title: "Save more", items: insights.savings_suggestions, icon: Lightbulb, tone: "from-emerald-500 to-teal-500" },
-                      { title: "Watch list", items: insights.unusual_spending, icon: ArrowDownRight, tone: "from-amber-500 to-orange-500" },
-                    ].map((block) => {
-                      const Icon = block.icon;
-                      return (
-                        <div key={block.title} className="surface p-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className={`icon-chip flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${block.tone} text-white shadow-sm`}>
-                              <Icon className="relative z-10 h-4 w-4" />
-                            </div>
-                            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{block.title}</h3>
-                          </div>
-                          <ul className="mt-3 space-y-2">
-                            {block.items.map((item) => (
-                              <li
-                                key={item}
-                                className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-800/80 dark:text-slate-300"
-                              >
-                                {item}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
+                <InsightCards insights={insights} />
               ) : null}
             </div>
           </section>

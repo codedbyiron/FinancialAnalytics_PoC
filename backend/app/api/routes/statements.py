@@ -36,6 +36,7 @@ def upload_statement(
         uploaded_at=statement.uploaded_at,
         status=statement.status,
         transaction_count=result["transactions_imported"],
+        learned_category_count=result["learned_category_count"],
         bank_name=statement.bank_name,
         download_url=result["download_url"],
     )
