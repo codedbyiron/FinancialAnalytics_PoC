@@ -114,6 +114,42 @@ class ApiError extends Error {
   }
 }
 
+export class SessionExpiredError extends ApiError {
+  constructor() {
+    super("Session expired", 401);
+  }
+}
+
+let onUnauthorized: (() => void) | null = null;
+let unauthorizedNotified = false;
+
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
+export function resetUnauthorizedState() {
+  unauthorizedNotified = false;
+}
+
+export function isSessionExpired(err: unknown): boolean {
+  return err instanceof SessionExpiredError;
+}
+
+function notifyUnauthorized() {
+  if (unauthorizedNotified) return;
+  unauthorizedNotified = true;
+  onUnauthorized?.();
+}
+
+const AUTH_EXEMPT_PATHS = new Set(["/api/auth/logout"]);
+
+function handleAuthFailure(status: number, token?: string | null, path?: string) {
+  if (status === 401 && token && (!path || !AUTH_EXEMPT_PATHS.has(path))) {
+    notifyUnauthorized();
+    throw new SessionExpiredError();
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData)) {
@@ -131,6 +167,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({ detail: "Request failed" }));
     const detail = typeof errorBody.detail === "string" ? errorBody.detail : "Request failed";
+    handleAuthFailure(response.status, token, path);
     throw new ApiError(detail, response.status);
   }
 
@@ -197,6 +234,7 @@ export const api = {
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({ detail: "Download failed" }));
       const detail = typeof errorBody.detail === "string" ? errorBody.detail : "Download failed";
+      handleAuthFailure(response.status, token, `/api/statements/${statementId}/download`);
       throw new ApiError(detail, response.status);
     }
 
@@ -267,6 +305,7 @@ export const api = {
     if (!response.ok) {
       const errorBody = await response.json().catch(() => ({ detail: "Export failed" }));
       const detail = typeof errorBody.detail === "string" ? errorBody.detail : "Export failed";
+      handleAuthFailure(response.status, token, "/api/transactions/export");
       throw new ApiError(detail, response.status);
     }
 

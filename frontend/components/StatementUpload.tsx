@@ -15,7 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 
-import { api } from "@/services/api";
+import { api, isSessionExpired } from "@/services/api";
 import { clearInsightsCache } from "@/lib/insightsCache";
 import { toastError, toastSuccess } from "@/lib/toast";
 
@@ -111,6 +111,7 @@ export function StatementUpload({ token, onUploaded }: StatementUploadProps) {
     } catch (err) {
       clearStageTimer();
       setUploadStage("idle");
+      if (isSessionExpired(err)) return;
       const message = err instanceof Error ? err.message : "Upload failed";
       setError(message);
       toastError(message);

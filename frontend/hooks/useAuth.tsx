@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from "next/navigation";
 
 import { clearChatHistory } from "@/lib/chatStorage";
-import { api, User } from "@/services/api";
+import { toastInfo } from "@/lib/toast";
+import { api, isSessionExpired, resetUnauthorizedState, setUnauthorizedHandler, User } from "@/services/api";
 
 const TOKEN_KEY = "expense_tracker_token";
 
@@ -25,6 +26,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const clearSession = useCallback(
+    (options?: { showExpiredToast?: boolean }) => {
+      const userId = user?.id;
+      localStorage.removeItem(TOKEN_KEY);
+      if (userId) clearChatHistory(userId);
+      setToken(null);
+      setUser(null);
+      if (options?.showExpiredToast) {
+        toastInfo("Your session expired. Please sign in again.");
+      }
+      router.replace("/login");
+    },
+    [router, user],
+  );
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => clearSession({ showExpiredToast: true }));
+    return () => setUnauthorizedHandler(() => {});
+  }, [clearSession]);
+
   useEffect(() => {
     const stored = localStorage.getItem(TOKEN_KEY);
     if (!stored) {
@@ -36,12 +57,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     api
       .me(stored)
       .then(setUser)
-      .catch(() => localStorage.removeItem(TOKEN_KEY))
+      .catch((err) => {
+        if (isSessionExpired(err)) return;
+        clearSession();
+      })
       .finally(() => setLoading(false));
-  }, []);
+  }, [clearSession]);
 
   const establishSession = useCallback(
     async (accessToken: string, destination?: string) => {
+      resetUnauthorizedState();
       localStorage.setItem(TOKEN_KEY, accessToken);
       setToken(accessToken);
       const profile = await api.me(accessToken);
@@ -86,6 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Ignore logout API errors and clear local session.
       }
     }
+    resetUnauthorizedState();
     localStorage.removeItem(TOKEN_KEY);
     if (userId) clearChatHistory(userId);
     setToken(null);

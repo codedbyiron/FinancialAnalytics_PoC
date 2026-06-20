@@ -11,7 +11,7 @@ import {
   getCustomCategoryNames,
 } from "@/lib/categories";
 import { toastError, toastSuccess } from "@/lib/toast";
-import { api } from "@/services/api";
+import { api, isSessionExpired } from "@/services/api";
 
 const ADD_CATEGORY_VALUE = "__add_category__";
 
@@ -75,6 +75,7 @@ export function CategorySelect({
       onChange(created.name);
       toastSuccess(`Category added: ${created.name}`);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       toastError(err instanceof Error ? err.message : "Failed to add category");
     } finally {
       setCreating(false);

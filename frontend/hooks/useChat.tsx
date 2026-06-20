@@ -10,7 +10,7 @@ import {
   readChatHistory,
   writeChatHistory,
 } from "@/lib/chatStorage";
-import { api } from "@/services/api";
+import { api, isSessionExpired } from "@/services/api";
 
 type ChatContextValue = {
   messages: ChatMessage[];
@@ -67,6 +67,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
           },
         ]);
       } catch (err) {
+        if (isSessionExpired(err)) return;
         setMessages((current) => [
           ...current,
           {

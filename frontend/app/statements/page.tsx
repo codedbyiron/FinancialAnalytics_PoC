@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { StatementUpload } from "@/components/StatementUpload";
 import { useRequireAuth } from "@/hooks/useAuth";
-import { api, Statement } from "@/services/api";
+import { api, isSessionExpired, Statement } from "@/services/api";
 import { clearInsightsCache } from "@/lib/insightsCache";
 import { toastError, toastSuccess } from "@/lib/toast";
 
@@ -42,6 +42,7 @@ export default function StatementsPage() {
       setStatements(data);
       setError(null);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to load statements");
     }
   }, [token]);
@@ -62,6 +63,7 @@ export default function StatementsPage() {
       setShowResetDialog(false);
       toastSuccess("All statements and transactions cleared");
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to clear statement data");
     } finally {
       setResetting(false);
@@ -79,6 +81,7 @@ export default function StatementsPage() {
       toastSuccess(`Removed ${statementToDelete.file_name}`);
       setStatementToDelete(null);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to delete statement");
     } finally {
       setDeletingId(null);
@@ -93,6 +96,7 @@ export default function StatementsPage() {
     try {
       await api.downloadStatement(token, statement.id, statement.file_name);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to download statement");
     } finally {
       setDownloadingId(null);

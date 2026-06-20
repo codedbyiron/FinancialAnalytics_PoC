@@ -29,7 +29,7 @@ import { clearInsightsCache } from "@/lib/insightsCache";
 import { validateDateOfBirth } from "@/lib/dateOfBirth";
 import { formatMerchantName } from "@/lib/merchants";
 import { toastError, toastSuccess } from "@/lib/toast";
-import { api, MerchantRule, ProfileUpdate } from "@/services/api";
+import { api, isSessionExpired, MerchantRule, ProfileUpdate } from "@/services/api";
 
 function formatCurrency(value: number) {
   return `₹${value.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -120,7 +120,10 @@ export default function ProfilePage() {
           monthlyEmi: profile.monthly_emi ?? "",
         });
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load profile"))
+      .catch((err) => {
+        if (isSessionExpired(err)) return;
+        setError(err instanceof Error ? err.message : "Failed to load profile");
+      })
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -143,6 +146,7 @@ export default function ProfilePage() {
       setMerchantRules((current) => current.filter((rule) => rule.id !== ruleId));
       toastSuccess("Merchant rule removed");
     } catch (err) {
+      if (isSessionExpired(err)) return;
       toastError(err instanceof Error ? err.message : "Failed to remove merchant rule");
     } finally {
       setDeletingRuleId(null);
@@ -218,6 +222,7 @@ export default function ProfilePage() {
       clearInsightsCache();
       toastSuccess("Profile saved — AI advice updated");
     } catch (err) {
+      if (isSessionExpired(err)) return;
       const message = err instanceof Error ? err.message : "Failed to save profile";
       setError(message);
       toastError(message);

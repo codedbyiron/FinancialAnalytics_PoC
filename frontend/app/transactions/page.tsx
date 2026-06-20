@@ -11,7 +11,7 @@ import { useRequireAuth } from "@/hooks/useAuth";
 import { clearInsightsCache } from "@/lib/insightsCache";
 import { formatMerchantName } from "@/lib/merchants";
 import { toastError, toastSuccess } from "@/lib/toast";
-import { api, CategoriesResponse, Transaction } from "@/services/api";
+import { api, CategoriesResponse, isSessionExpired, Transaction } from "@/services/api";
 
 function formatAmount(amount: string, type: string) {
   const value = Number(amount);
@@ -36,6 +36,7 @@ export default function TransactionsPage() {
       const data = await api.getCategories(token);
       setCategories(data);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to load categories");
     }
   }, [token]);
@@ -51,6 +52,7 @@ export default function TransactionsPage() {
       setTransactions(data);
       setError(null);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       setError(err instanceof Error ? err.message : "Failed to load transactions");
     } finally {
       setLoading(false);
@@ -96,6 +98,7 @@ export default function TransactionsPage() {
         toastSuccess(`Category updated to ${category}`);
       }
     } catch (err) {
+      if (isSessionExpired(err)) return;
       const message = err instanceof Error ? err.message : "Failed to update category";
       setError(message);
       toastError(message);
@@ -111,6 +114,7 @@ export default function TransactionsPage() {
       await api.exportTransactions(token);
       toastSuccess(`Exported ${transactions.length} transactions`);
     } catch (err) {
+      if (isSessionExpired(err)) return;
       toastError(err instanceof Error ? err.message : "Export failed");
     } finally {
       setExporting(false);

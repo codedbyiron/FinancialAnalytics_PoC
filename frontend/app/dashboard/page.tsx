@@ -10,6 +10,7 @@ import {
   PiggyBank,
   Printer,
   Sparkles,
+  Tag,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -28,7 +29,7 @@ import { OnboardingBanner } from "@/components/OnboardingBanner";
 import { OverviewCard } from "@/components/OverviewCard";
 import { PageShell } from "@/components/PageShell";
 import { useRequireAuth } from "@/hooks/useAuth";
-import { api, DashboardData, InsightsData } from "@/services/api";
+import { api, DashboardData, InsightsData, isSessionExpired } from "@/services/api";
 import {
   buildInsightsFingerprint,
   readInsightsCache,
@@ -107,10 +108,9 @@ export default function DashboardPage() {
           });
       })
       .catch((err) => {
-        if (!cancelled) {
-          setDashboardLoading(false);
-          setError(err instanceof Error ? err.message : "Failed to load dashboard");
-        }
+        if (cancelled || isSessionExpired(err)) return;
+        setDashboardLoading(false);
+        setError(err instanceof Error ? err.message : "Failed to load dashboard");
       });
 
     return () => {
@@ -239,6 +239,7 @@ export default function DashboardPage() {
               href="/transactions"
               className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800"
             >
+              <Tag className="h-4 w-4" />
               Tag transactions
             </Link>
             <Link
