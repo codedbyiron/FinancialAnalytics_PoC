@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     aws_region: str = "ap-south-1"
     s3_bucket_name: str = "expense-tracker-statements"
     s3_signed_url_expiry_seconds: int = 3600
+    storage_backend: str = "auto"
 
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"

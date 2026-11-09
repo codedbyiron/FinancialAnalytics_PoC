@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { clearChatHistory } from "@/lib/chatStorage";
@@ -25,10 +25,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   const clearSession = useCallback(
     (options?: { showExpiredToast?: boolean }) => {
-      const userId = user?.id;
+      const userId = userRef.current?.id;
       localStorage.removeItem(TOKEN_KEY);
       if (userId) clearChatHistory(userId);
       setToken(null);
@@ -38,8 +40,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       router.replace("/login");
     },
-    [router, user],
+    [router],
   );
+
+  const clearSessionRef = useRef(clearSession);
+  clearSessionRef.current = clearSession;
 
   useEffect(() => {
     setUnauthorizedHandler(() => clearSession({ showExpiredToast: true }));
@@ -53,16 +58,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let cancelled = false;
     setToken(stored);
     api
       .me(stored)
-      .then(setUser)
-      .catch((err) => {
-        if (isSessionExpired(err)) return;
-        clearSession();
+      .then((profile) => {
+        if (!cancelled) setUser(profile);
       })
-      .finally(() => setLoading(false));
-  }, [clearSession]);
+      .catch((err) => {
+        if (cancelled || isSessionExpired(err)) return;
+        clearSessionRef.current();
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // The saved session is loaded once. Depending on clearSession would refetch
+    // after every profile update and flood GET /api/auth/me.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const establishSession = useCallback(
     async (accessToken: string, destination?: string) => {
