@@ -1,6 +1,6 @@
 # FinAI Expense Tracker
 
-AI-powered personal finance app for Indian bank statements. Upload PDF, CSV, or Excel statements, get automatic categorization, spending dashboards, and a RAG-based financial assistant.
+AI-powered personal finance app for bank statements. Upload PDF, CSV, or Excel statements, get automatic categorization, spending dashboards, and a RAG-based financial assistant.
 
 Built as a full-stack MVP with Docker, PostgreSQL, AWS S3, and OpenAI.
 
